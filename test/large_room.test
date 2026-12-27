@@ -1,0 +1,13 @@
+<!-- 4.5 m of space on each side: the node films an orbit. -->
+<launch>
+  <node pkg="bodyreader" type="simulated_room.py" name="simulated_room">
+    <rosparam param="room">[9.0, 9.0]</rosparam>
+  </node>
+  <node pkg="bodyreader" type="advanced_cinematography" name="advanced_cinematography" output="screen">
+    <rosparam command="load" file="$(find bodyreader)/config/cinematography.yaml"/>
+    <param name="motion_duration" value="8.0"/>
+  </node>
+  <test pkg="bodyreader" type="test_shot.py" test-name="large_room" time-limit="90">
+    <param name="shot" value="orbit"/>
+  </test>
+</launch>

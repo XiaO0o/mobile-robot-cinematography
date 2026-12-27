@@ -1,0 +1,13 @@
+<!-- Only 1.5 m of space to the left and right: the node films a tracking shot. -->
+<launch>
+  <node pkg="bodyreader" type="simulated_room.py" name="simulated_room">
+    <rosparam param="room">[9.0, 3.0]</rosparam>
+  </node>
+  <node pkg="bodyreader" type="advanced_cinematography" name="advanced_cinematography" output="screen">
+    <rosparam command="load" file="$(find bodyreader)/config/cinematography.yaml"/>
+    <param name="motion_duration" value="8.0"/>
+  </node>
+  <test pkg="bodyreader" type="test_shot.py" test-name="small_room" time-limit="90">
+    <param name="shot" value="tracking"/>
+  </test>
+</launch>

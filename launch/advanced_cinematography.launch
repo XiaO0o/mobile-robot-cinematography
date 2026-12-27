@@ -1,86 +1,61 @@
-<!-- This is a new file for the advanced cinematography node -->
+<!-- Starts everything on the robot. It needs the robot vendor's packages and a map of the room:
+     roslaunch bodyreader advanced_cinematography.launch map_file:=/path/to/map.yaml -->
 <launch>
-    <!-- ================== Global Parameters ================== -->
-    <arg name="car_mode" default="mini_mec_moveit_six"/>
+  <arg name="map_file" doc="Map of the room, made with map_saver"/>
+  <arg name="car_mode" default="mini_mec_moveit_six"/>
 
-    <!-- ================== Robot Model and TF Tree Setup ================== -->
-    <param name="robot_description" command="$(find xacro)/xacro '$(find mini_mec_six_arm)/urdf/mini_mec_six_arm.urdf'" />
-    <node name="joint_state_publisher" pkg="joint_state_publisher" type="joint_state_publisher">
-        <param name="use_gui" value="false"/>
-    </node>
-    <node name="robot_state_publisher" pkg="robot_state_publisher" type="robot_state_publisher" respawn="false" output="screen"/>
-    <node pkg="tf" type="static_transform_publisher" name="base_to_link" args="0 0 0.09 0 0 0 /base_footprint /base_link 10" />
-    <node pkg="tf" type="static_transform_publisher" name="base_to_laser" args="0.0 0 0.18 3.14159 0 0 /base_link /laser 10" />
-    <node pkg="tf" type="static_transform_publisher" name="base_to_camera" args="0.06 0 0.40 0 0 0 /base_link /camera_link 10" />
-    <node pkg="tf" type="static_transform_publisher" name="base_to_gyro" args="0 0 0.089 0 0 0 /base_link /gyro_link 10" />
+  <!-- Robot model and frames. The model gets its own topic, because the vendor's arm driver also obeys
+       /joint_states: the publisher's zeros would pull the arm back ten times a second. -->
+  <param name="robot_description" command="$(find xacro)/xacro '$(find mini_mec_six_arm)/urdf/mini_mec_six_arm.urdf'"/>
+  <node pkg="joint_state_publisher" type="joint_state_publisher" name="joint_state_publisher">
+    <remap from="joint_states" to="model_joint_states"/>
+  </node>
+  <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher">
+    <remap from="joint_states" to="model_joint_states"/>
+  </node>
+  <node pkg="tf" type="static_transform_publisher" name="base_to_link" args="0 0 0.09 0 0 0 base_footprint base_link 10"/>
+  <node pkg="tf" type="static_transform_publisher" name="base_to_laser" args="0 0 0.18 3.14159 0 0 base_link laser 10"/>
+  <node pkg="tf" type="static_transform_publisher" name="base_to_camera" args="0.06 0 0.40 0 0 0 base_link camera_link 10"/>
+  <node pkg="tf" type="static_transform_publisher" name="base_to_gyro" args="0 0 0.089 0 0 0 base_link gyro_link 10"/>
 
-    <!-- ================== Odometry Fusion ================== -->
-    <include file="$(find turn_on_wheeltec_robot)/launch/include/robot_pose_ekf.launch"/>
+  <!-- Odometry, laser scanner, base and arm -->
+  <include file="$(find turn_on_wheeltec_robot)/launch/include/robot_pose_ekf.launch"/>
+  <include file="$(find turn_on_wheeltec_robot)/launch/wheeltec_lidar.launch"/>
+  <node pkg="wheeltec_arm_pick" type="wheeltec_six_arm" name="wheeltec_six_arm"
+        launch-prefix="bash -c 'sleep 3; $0 $@' " output="screen">
+    <param name="usart_port_name" value="/dev/wheeltec_controller"/>
+    <param name="serial_baud_rate" value="115200"/>
+    <param name="robot_frame_id" value="base_footprint"/>
+    <param name="joint_num" value="4"/>
+  </node>
 
-    <!-- ================== Hardware Drivers ================== -->
-    <include file="$(find turn_on_wheeltec_robot)/launch/wheeltec_lidar.launch"/>
-    <node pkg="wheeltec_arm_pick" type="wheeltec_six_arm" name="wheeltec_six_arm" 
-          launch-prefix="bash -c 'sleep 3; $0 $@' " respawn="false" output="screen">
-        <param name="usart_port_name" value="/dev/wheeltec_controller"/>
-        <param name="serial_baud_rate" value="115200"/>
-        <param name="robot_frame_id" value="base_footprint"/>
-        <param name="joint_num" value="4"/>
-    </node>
+  <!-- Map and position -->
+  <node pkg="map_server" type="map_server" name="map_server" args="$(arg map_file)"/>
+  <include file="$(find turn_on_wheeltec_robot)/launch/include/amcl.launch"/>
+  <include file="$(find turn_on_wheeltec_robot)/launch/include/teb_local_planner.launch">
+    <arg name="car_mode" value="$(arg car_mode)"/>
+  </include>
 
-    <!-- ================== Navigation Stack ================== -->
-    <node name="map_server" pkg="map_server" type="map_server" 
-          args="$(find bodyreader)/map/2025.yaml"/>
-    <include file="$(find turn_on_wheeltec_robot)/launch/include/amcl.launch"/>
-    <include file="$(find turn_on_wheeltec_robot)/launch/include/teb_local_planner.launch">
-        <arg name="car_mode" value="$(arg car_mode)"/>
-    </include>
+  <!-- Body tracking and gestures. The vendor's "follower" node must not run next to them:
+       it also sends speeds to the base in mode 2. -->
+  <node pkg="bodyreader" type="main" name="body_main">
+    <param name="rgb_stream" value="true"/>
+    <param name="body_stream" value="true"/>
+    <param name="depth_stream" value="true"/>
+  </node>
+  <node pkg="bodyreader" type="bodydata_process" name="body_process" output="screen">
+    <param name="open_switch" value="true"/>
+    <param name="gesture_mode_switch" value="true"/>
+  </node>
+  <node pkg="bodyreader" type="feedback" name="body_feedback" output="screen">
+    <param name="voice_feedback" value="true"/>
+    <param name="interaction" value="0"/>
+  </node>
 
-    <!-- ================== Application Nodes ================== -->
-    <!-- Bodyreader Application -->
-    <node pkg="bodyreader" type="main" name="body_main" output="log">
-        <param name="rgb_stream" value="true"/>
-        <param name="body_stream" value="true"/>
-        <param name="depth_stream" value="true"/>
-    </node>
-    <node pkg="bodyreader" type="bodydata_process" name="body_process" output="screen">
-        <param name="open_switch" value="true"/>
-        <param name="gesture_mode_switch" value="true"/>
-    </node>
-    <node pkg="bodyreader" type="feedback" name="body_feedback" output="screen">
-        <param name="voice_feedback" value="true"/>
-        <param name="interaction" value="0"/>
-    </node>
-    <!-- Follower node is not strictly needed since advanced_cinematography handles mode 2, but including it doesn't hurt -->
-    <!-- and keeps the launch file structure consistent. We can comment it out if it causes conflicts. -->
-    <node pkg="bodyreader" type="follower" name="body_follower" output="screen">
-        <param name="bodyfollow_x_p" value="0.5"/>
-        <param name="bodyfollow_x_d" value="0.1"/>
-        <param name="bodyfollow_z_p" value="2.0"/>
-        <param name="bodyfollow_z_d" value="0.5"/>
-        <param name="mode" value="2"/>
-    </node>
+  <!-- Following and filming -->
+  <node pkg="bodyreader" type="advanced_cinematography" name="advanced_cinematography" output="screen">
+    <rosparam command="load" file="$(find bodyreader)/config/cinematography.yaml"/>
+  </node>
 
-    <!-- Main Advanced Cinematography Node -->
-    <node pkg="bodyreader" type="advanced_cinematography" name="advanced_cinematography" output="screen">
-        <param name="motion_duration" value="30.0"/>
-        <param name="circle_radius" value="2.0"/>
-        <param name="base_speed" value="0.25"/>
-        <param name="arc_speed" value="0.2"/>
-        <!-- Follower PID Params -->
-        <param name="kp_linear" value="0.8"/>
-        <param name="kd_linear" value="0.5"/>
-        <param name="kp_angular" value="2.5"/>
-        <param name="kd_angular" value="1.0"/>
-        <param name="target_distance" value="2.0"/>
-    </node>
-
-    <!-- ================== MoveIt ================== -->
-    <include file="$(find mini_mec_six_arm_moveit_config)/launch/move_group.launch">
-        <arg name="fake_execution" value="true"/>
-        <arg name="info" value="false"/>
-    </include>
-
-    <!-- ================== Visualization ================== -->
-    <node name="rviz" pkg="rviz" type="rviz" 
-          args="-d $(find bodyreader)/config/circular_cinematography.rviz"/>
-</launch> 
+  <node pkg="rviz" type="rviz" name="rviz" args="-d $(find bodyreader)/config/circular_cinematography.rviz"/>
+</launch>

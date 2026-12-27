@@ -1,0 +1,12 @@
+<!-- Runs the node without the robot, in a simulated room. Film a shot with:
+     rostopic pub -1 /mode std_msgs/Int8 3 -->
+<launch>
+  <arg name="room" default="[9.0, 9.0]" doc="Size of the room in metres"/>
+
+  <node pkg="bodyreader" type="simulated_room.py" name="simulated_room">
+    <rosparam param="room" subst_value="true">$(arg room)</rosparam>
+  </node>
+  <node pkg="bodyreader" type="advanced_cinematography" name="advanced_cinematography" output="screen">
+    <rosparam command="load" file="$(find bodyreader)/config/cinematography.yaml"/>
+  </node>
+</launch>

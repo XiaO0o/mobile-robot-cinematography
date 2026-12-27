@@ -1,0 +1,14 @@
+# Settings of the advanced_cinematography node, tuned on the robot.
+
+# Following
+target_distance: 2.0      # m from the camera to the person
+kp_linear: 0.8            # base speed per metre of distance error
+kd_linear: 0.5            # the D terms work on the change per control step (50 ms)
+kp_angular: 2.5
+kd_angular: 1.0
+
+# Shots
+motion_duration: 30.0     # s
+circle_radius: 2.0        # m from the middle of the base to the person
+arc_speed: 0.2            # m/s, sideways
+joint4_ground_angle: 0.2  # rad, added to the angle of the wrist (joint 4)
