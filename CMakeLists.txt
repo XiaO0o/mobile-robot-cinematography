@@ -11,12 +11,16 @@ find_package(OpenCV REQUIRED)
 
 add_message_files(FILES bodyposture.msg)
 generate_messages(DEPENDENCIES std_msgs)
-catkin_package(CATKIN_DEPENDS roscpp std_msgs message_runtime)
+catkin_package(INCLUDE_DIRS include CATKIN_DEPENDS roscpp std_msgs message_runtime)
 
-include_directories(${catkin_INCLUDE_DIRS} ${OpenCV_INCLUDE_DIRS})
+include_directories(include ${catkin_INCLUDE_DIRS} ${OpenCV_INCLUDE_DIRS})
 
 foreach(node advanced_cinematography arm_camera_recorder)
   add_executable(${node} src/${node}.cpp)
   add_dependencies(${node} ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
   target_link_libraries(${node} ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 endforeach()
+
+if(CATKIN_ENABLE_TESTING)
+  catkin_add_gtest(test_shot_math test/test_shot_math.cpp)
+endif()

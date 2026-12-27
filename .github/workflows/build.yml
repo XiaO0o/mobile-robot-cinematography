@@ -6,8 +6,11 @@ jobs:
   noetic:
     runs-on: ubuntu-latest
     container: ros:noetic-ros-base
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           path: src/bodyreader
       - name: Install dependencies
@@ -16,7 +19,11 @@ jobs:
           rosdep update --include-eol-distros
           rosdep install --from-paths src --ignore-src -y
       - name: Build
-        shell: bash
         run: |
           source /opt/ros/noetic/setup.bash
           catkin_make
+      - name: Test
+        run: |
+          source devel/setup.bash
+          catkin_make run_tests
+          catkin_test_results build/test_results
