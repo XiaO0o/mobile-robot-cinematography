@@ -1,4 +1,4 @@
-"""Draws the figures of the README from the files in docs/data.
+"""Draws the figures of README.md and docs/how-it-works.md from the files in docs/data.
 
     python docs/figures.py        (needs numpy and matplotlib)
 """
@@ -247,7 +247,7 @@ def system(theme):
     ax.text(422, 58, "Shot selection", ha="center", va="center", zorder=4)
     ax.text(422, 81, "$\\min_i\\, d_i > 2$ m", ha="center", va="center", zorder=4)
     box(536, A, 110, 34, "Arm trajectory")
-    box(536, C, 110, 42, "Base controller\nEqs. (1), (2)")
+    box(536, C, 110, 34, "Base controller")
     box(536, D, 110, 32, "Recorder")
     box(747, A, 98, 34, "6-DoF arm")
     box(747, C, 98, 34, "Mecanum base")
@@ -260,7 +260,7 @@ def system(theme):
     signal([(248, B), (366, B)], "/mode", (307, B - 10))
     signal([(248, C), (536, C)], "/body_posture", (302, C - 10))
     signal([(478, A), (536, A)])
-    signal([(478, B), (591, B), (591, C - 21)])
+    signal([(478, B), (591, B), (591, C - 17)])
     ax.text(584, B - 10, "orbit / track", ha="right", va="center", fontsize=9.5, style="italic")
     signal([(646, A), (747, A)], "/arm_teleop\n30 Hz", (698, A - 0.5))
     signal([(646, C), (747, C)], "/cmd_vel\n20 Hz", (698, C - 0.5))
@@ -271,54 +271,87 @@ def system(theme):
 
 # --- A recorded shot ---
 
+def play(name, theme, parts):
+    """Adds moving parts to a saved figure. Without animation, they stay at their first place."""
+    path = HERE / f"{name}-{theme}.svg"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("</svg>", "\n".join(parts) + "\n</svg>"), encoding="utf-8")
+
+
+def moving(inside, seconds, translate, rotate=None):
+    """An SVG group that runs through a list of places, and turns if there is a list of angles."""
+    def group(inside, kind, steps):
+        return (f'<g transform="{kind}({steps[0]})"><animateTransform attributeName="transform" type="{kind}" '
+                f'values="{";".join(steps)}" dur="{seconds}s" repeatCount="indefinite"/>{inside}</g>')
+
+    if rotate is not None:
+        inside = group(inside, "rotate", [f"{angle:.1f}" for angle in rotate])
+    return group(inside, "translate", [f"{x:.2f} {y:.2f}" for x, y in translate])
+
+
 def shot(theme):
     c = use(theme)
     d = read("orbit.csv")
     # The arm gets into position for 2 s before the base starts. Time counts from the start of the base.
-    t, x, y, heading = d["seconds"] - 2, d["x"], d["y"], np.radians(d["heading_deg"])
+    t, x, y, heading = d["seconds"] - 2, d["x"], d["y"], np.unwrap(np.radians(d["heading_deg"]))
     bearing = np.degrees(np.angle(np.exp(1j * (np.arctan2(-y, -x) - heading))))
     fig = canvas(846, 352)
+    now = np.arange(-1, 33.01, .5)  # the moments of the animation, which runs four times as fast
+
+    def points(axes, u, v):
+        """Places in an axes as SVG coordinates, which count in 1/72 inch from the top left corner."""
+        axes.apply_aspect()
+        at = axes.transData.transform(np.column_stack([np.interp(now, t, u), np.interp(now, t, v)])) * 72 / INCH
+        return np.column_stack([at[:, 0], fig.get_size_inches()[1] * 72 - at[:, 1]])
 
     ax = place(fig, 48, 12, 330, 276)
     ax.set(xlim=(-2.75, 2.75), ylim=(-2.3, 2.3), xlabel="$x$ (m)", ylabel="$y$ (m)", aspect="equal")
     ax.add_patch(Circle((0, 0), 2, fill=False, ec=c["soft"], ls=(0, (4, 3)), lw=.9))
     during = (t >= 0) & (t <= 30)
-    ax.plot(x[during], y[during], color=c["blue"], lw=1.8, label="path of the base")
-    for s in range(0, 31, 3):
-        i = np.argmin(abs(t - s))
-        arrow(ax, (x[i], y[i]), (x[i] + .52 * np.cos(heading[i]), y[i] + .52 * np.sin(heading[i])), c["red"], 1, 6)
-    for s, dx, dy, ha in ((0, -.1, -.3, "right"), (10, -.14, .1, "right"), (20, .14, .1, "left"), (30, .13, -.12, "left")):
+    ax.plot(x[during], y[during], color=c["blue"], lw=1.8, label="path of the robot")
+    for s, dx, dy, ha in ((0, -.1, -.42, "right"), (10, -.42, .1, "right"), (20, .36, .1, "left"), (30, .16, -.42, "left")):
         i = np.argmin(abs(t - s))
         ax.plot(x[i], y[i], "o", color=c["blue"], ms=4.5)
         ax.text(x[i] + dx, y[i] + dy, f"{s} s", ha=ha, fontsize=9.5)
     ax.plot(0, 0, "+", color=c["ink"], ms=9, mew=1.4)
-    ax.text(0, .16, "person", ha="center", fontsize=9.5)
-    ax.plot([], [], color=c["soft"], ls=(0, (4, 3)), lw=.9, label="$r$ = 2 m")
-    ax.plot([], [], color=c["red"], lw=1, marker=">", ms=4, label="heading")
-    ax.legend(loc="center", bbox_to_anchor=(.5, .27), frameon=False, labelspacing=.25)
-    below(fig, 213, 344, "(a) Path in the map frame")
+    ax.text(0, -.3, "person", ha="center", fontsize=9.5)
+    ax.plot([], [], color=c["soft"], ls=(0, (4, 3)), lw=.9, label="2 m from the person")
+    ax.legend(loc="center", bbox_to_anchor=(.5, .25), frameon=False, labelspacing=.25)
+    below(fig, 213, 344, "(a) Seen from above")
 
-    parts = [("$\\rho$ (m)", d["distance"], c["blue"], (1.97, 2.17), (2.0, 2.1)),
-             ("$\\theta$ (deg)", bearing, c["blue"], (-3.4, 1.4), (-2, 0)),
-             ("$v_y$ (m/s)", d["sideways_speed"], c["blue"], (-.04, .26), (0, .2)),
-             ("$\\alpha$ (deg)", d["camera_tilt_deg"], c["blue"], (-1, 31), (0, 15, 30))]
-    for k, (label, values, color, limits, ticks) in enumerate(parts):
+    # The base and the view of its camera, 60 degrees wide as in simulated_room.py
+    metre = 330 / 5.5 * 72 / INCH
+    far = 1.5 * metre
+    view = f'M0 0L{far * np.cos(np.pi / 6):.2f} {-far / 2:.2f}A{far:.2f} {far:.2f} 0 0 1 {far * np.cos(np.pi / 6):.2f} {far / 2:.2f}Z'
+    robot = (f'<path d="{view}" fill="{c["blue"]}" fill-opacity=".22"/>'
+             f'<rect x="-10.8" y="-8.2" width="21.6" height="16.4" fill="{c["paper"]}" stroke="{c["ink"]}" stroke-width="1.1"/>'
+             f'<path d="M4.6 -4.2L9 0L4.6 4.2Z" fill="{c["ink"]}"/>')
+    seconds = (now[-1] - now[0]) / 4
+    parts = [moving(robot, seconds, points(ax, x, y), -np.degrees(np.interp(now, t, heading)))]
+
+    rows = [("distance\n(m)", d["distance"], (1.97, 2.17), (2.0, 2.1)),
+            ("bearing\n(deg)", bearing, (-3.4, 1.4), (-2, 0)),
+            ("speed\n(m/s)", d["sideways_speed"], (-.04, .26), (0, .2)),
+            ("camera\ntilt (deg)", d["camera_tilt_deg"], (-1, 31), (0, 15, 30))]
+    for k, (label, values, limits, ticks) in enumerate(rows):
         a = place(fig, 462, 12 + k * 70, 370, 64)
-        a.plot(t, values, color=color)
+        a.plot(t, values, color=c["blue"])
         a.set(xlim=(-3, 33), ylim=limits, yticks=ticks, xticks=range(0, 31, 5))
-        a.set_ylabel(label, labelpad=4)
-        a.yaxis.set_label_coords(-.105, .5)
+        a.set_ylabel(label, labelpad=4, fontsize=10, linespacing=1.05)
+        a.yaxis.set_label_coords(-.085, .5)
         for s in (0, 30):
             a.axvline(s, color=c["ink"], lw=.9, ls=(0, (4, 3)))
         if k == 0:
             a.axhline(2.008, color=c["red"], lw=1, ls=(0, (1.5, 1.5)))
-            a.text(15, 2.035, "Eq. (3): $r$ + 8 mm", color=c["red"], fontsize=9.5, ha="center")
+            a.text(15, 2.035, "predicted: 2.008 m", color=c["red"], fontsize=9.5, ha="center")
         if k < 3:
             a.tick_params(labelbottom=False)
         else:
             a.set_xlabel("time (s)", labelpad=1)
-    below(fig, 647, 344, "(b) Range, bearing, sideways speed and camera pitch")
+        parts.append(moving(f'<circle r="2.9" fill="{c["ink"]}"/>', seconds, points(a, t, values)))
+    below(fig, 647, 344, "(b) Recorded in the simulator")
     save(fig, "shot", theme)
+    play("shot", theme, parts)
 
 
 # --- Closed-loop accuracy ---
@@ -335,16 +368,16 @@ def accuracy(theme):
     for s, style in zip(starts, ((0, (4, 2)), (0, (1.5, 1.5)), "-", (0, (1.5, 1.5)), (0, (4, 2)))):
         i = d["start_m"] == s
         a.plot(d["seconds"][i], d["range_m"][i] - 2, color=c["red"] if s > 2 else c["ink"] if s == 2 else c["blue"], ls=style,
-               label=f"$\\rho_0$ = {s:.1f} m")
-    a.set(xlim=(0, 6), ylim=(-.65, .65), xlabel="time (s)", ylabel="range error $\\rho - r$ (m)", yticks=(-.6, -.3, 0, .3, .6))
+               label=f"from {s:.1f} m")
+    a.set(xlim=(0, 6), ylim=(-.65, .65), xlabel="time (s)", ylabel="distance error (m)", yticks=(-.6, -.3, 0, .3, .6))
     a.legend(loc="lower right", fontsize=9, labelspacing=.15, handlelength=2.2)
 
     b = place(fig, lefts[1], top, w, h)
     d = read("orbit_speed.csv")
     v = np.linspace(0, .55, 100)
-    b.plot(v, 1000 * v ** 2 / (1.0 * 2.5 * 2.0), color=c["red"], ls=(0, (4, 2)), label="Eq. (3)")
+    b.plot(v, 1000 * v ** 2 / (1.0 * 2.5 * 2.0), color=c["red"], ls=(0, (4, 2)), label="predicted")
     b.plot(d["speed_mps"], 1000 * d["range_error_m"], "o", color=c["blue"], mfc="none", mew=1.2, label="simulation")
-    b.set(xlim=(0, .55), ylim=(0, 62), xlabel="arc speed $v_s$ (m/s)", ylabel="steady range error (mm)")
+    b.set(xlim=(0, .55), ylim=(0, 62), xlabel="speed of the orbit (m/s)", ylabel="steady distance error (mm)")
     b.legend(loc="upper left")
 
     e = place(fig, lefts[2], top, w, h)
@@ -352,13 +385,13 @@ def accuracy(theme):
     speeds = sorted(set(d["walk_mps"]))
     lag = [d["range_m"][(d["walk_mps"] == s) & (d["seconds"] > 15)].mean() - 2 for s in speeds]
     v = np.linspace(0, .65, 100)
-    e.plot(v, v / .8, color=c["red"], ls=(0, (4, 2)), label="Eq. (4)")
+    e.plot(v, v / .8, color=c["red"], ls=(0, (4, 2)), label="predicted")
     e.axhspan(0, .08, color=c["fill"], lw=0, label="dead band")
     e.plot(speeds, lag, "o", color=c["blue"], mfc="none", mew=1.2, label="simulation")
-    e.set(xlim=(0, .65), ylim=(0, .85), xlabel="walking speed $v_p$ (m/s)", ylabel="steady lag (m)")
+    e.set(xlim=(0, .65), ylim=(0, .85), xlabel="speed of the person (m/s)", ylabel="steady lag (m)")
     e.legend(loc="upper left")
 
-    for x, text in zip(lefts, ("(a) Start at the wrong range", "(b) Orbit", "(c) Following")):
+    for x, text in zip(lefts, ("(a) Start at the wrong distance", "(b) Orbit", "(c) Following")):
         below(fig, x + w / 2, 284, text)
     save(fig, "accuracy", theme)
 
