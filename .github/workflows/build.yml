@@ -1,0 +1,22 @@
+name: Build and test on ROS Noetic
+
+on: [push, pull_request]
+
+jobs:
+  noetic:
+    runs-on: ubuntu-latest
+    container: ros:noetic-ros-base
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src/bodyreader
+      - name: Install dependencies
+        run: |
+          apt-get update
+          rosdep update --include-eol-distros
+          rosdep install --from-paths src --ignore-src -y
+      - name: Build
+        shell: bash
+        run: |
+          source /opt/ros/noetic/setup.bash
+          catkin_make

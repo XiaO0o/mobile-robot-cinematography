@@ -19,7 +19,6 @@
  // ROS消息类型和工具头文件
  #include <std_msgs/Int8.h>
  #include <bodyreader/bodyposture.h>
- #include <bodyreader/bodyList.h>
  #include <geometry_msgs/Twist.h>
  #include <geometry_msgs/PoseStamped.h>
  #include <geometry_msgs/PoseWithCovarianceStamped.h>
@@ -28,11 +27,14 @@
  #include <sensor_msgs/LaserScan.h>
  #include <nav_msgs/Path.h>
  #include <nav_msgs/OccupancyGrid.h>
+ #include <trajectory_msgs/JointTrajectoryPoint.h>
+ #include <visualization_msgs/MarkerArray.h>
  #include <tf2_ros/transform_listener.h>
  #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
  #include <tf2/utils.h>
  #include <moveit/move_group_interface/move_group_interface.h>
  // C++标准库
+ #include <memory>
  #include <thread>
  #include <mutex>
  #include <vector>

@@ -5,7 +5,7 @@ add_compile_options(-std=c++14)
 
 find_package(catkin REQUIRED COMPONENTS
   roscpp std_msgs geometry_msgs sensor_msgs nav_msgs trajectory_msgs visualization_msgs
-  tf2 tf2_ros tf2_geometry_msgs moveit_ros_planning_interface
+  angles tf2 tf2_ros tf2_geometry_msgs moveit_ros_planning_interface
   image_transport cv_bridge message_generation)
 find_package(OpenCV REQUIRED)
 
